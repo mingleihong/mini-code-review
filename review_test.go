@@ -37,10 +37,12 @@ func TestReviewCLI(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		step := requests.Add(1)
 		var req struct {
+			Model    string           `json:"model"`
 			Messages []message        `json:"messages"`
 			Tools    []toolDefinition `json:"tools"`
 		}
-		if r.Method != "POST" || r.URL.Path != "/v1/chat/completions" || json.NewDecoder(r.Body).Decode(&req) != nil {
+		if r.Method != http.MethodPost || r.URL.RequestURI() != "/gateway/v1/chat/completions?version=1" || r.Header.Get("Authorization") != "" ||
+			json.NewDecoder(r.Body).Decode(&req) != nil || req.Model != "test-model" {
 			t.Error("invalid completion request")
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
@@ -94,7 +96,7 @@ func TestReviewCLI(t *testing.T) {
 	defer server.Close()
 
 	var stdout, stderr bytes.Buffer
-	env := map[string]string{"OPENAI_BASE_URL": server.URL + "/v1", "OPENAI_MODEL": "test-model"}
+	env := map[string]string{"LLM_BASE_URL": server.URL + "/gateway/v1/?version=1", "LLM_MODEL": "test-model"}
 	if err := run(ctx, []string{"--repo", repo, "--base", "HEAD~1", "--head", "HEAD"}, &stdout, &stderr, func(key string) string { return env[key] }); err != nil {
 		t.Fatal(err)
 	}
@@ -128,14 +130,20 @@ func TestRemovalOnlyHunkHasSurvivingAnchors(t *testing.T) {
 }
 
 func TestFilterKeepsCandidatesWhenDecisionIsInvalid(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/chat/completions" {
+			t.Errorf("unexpected completion path: %s", r.URL.Path)
+		}
+		if r.Header.Get("Authorization") != "Bearer test-key" {
+			t.Error("missing bearer token")
+		}
 		turn := message{Role: "assistant", ToolCalls: []toolCall{testCall(t, "filter", "filter_findings", map[string]any{"remove_ids": []int{1, 999}})}}
 		if err := json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": turn}}}); err != nil {
 			t.Error(err)
 		}
 	}))
 	defer server.Close()
-	client, err := newChatClient(server.URL, "", "test-model")
+	client, err := newChatClient(server.URL, "test-key", "test-model")
 	if err != nil {
 		t.Fatal(err)
 	}

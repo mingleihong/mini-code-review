@@ -60,21 +60,15 @@ type chatClient struct {
 
 func newChatClient(baseURL, key, model string) (*chatClient, error) {
 	if strings.TrimSpace(model) == "" {
-		return nil, errors.New("set OPENAI_MODEL to a model that supports function calling")
+		return nil, errors.New("set LLM_MODEL to a model that supports function calling")
 	}
-	if baseURL == "" {
-		baseURL = "https://api.openai.com/v1"
-	}
-	base, err := url.Parse(baseURL)
+	base, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Hostname() == "" ||
-		base.User != nil || base.RawQuery != "" || base.Fragment != "" {
-		return nil, errors.New("OPENAI_BASE_URL must be an HTTP(S) API base URL")
-	}
-	if strings.EqualFold(base.Hostname(), "api.openai.com") && key == "" {
-		return nil, errors.New("set OPENAI_API_KEY to use api.openai.com")
+		base.User != nil || base.Fragment != "" {
+		return nil, errors.New("set LLM_BASE_URL to the provider's HTTP(S) API base URL")
 	}
 	return &chatClient{
-		endpoint: strings.TrimRight(base.String(), "/") + "/chat/completions",
+		endpoint: base.JoinPath("chat", "completions").String(),
 		key:      key,
 		model:    strings.TrimSpace(model),
 		http: &http.Client{

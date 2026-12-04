@@ -45,7 +45,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	}
 	result := report{ReviewedFiles: input.reviewedFiles, Findings: []finding{}}
 	if len(input.reviewedFiles) > 0 {
-		client, err := newChatClient(getenv("OPENAI_BASE_URL"), getenv("OPENAI_API_KEY"), getenv("OPENAI_MODEL"))
+		client, err := newChatClient(getenv("LLM_BASE_URL"), getenv("LLM_API_KEY"), getenv("LLM_MODEL"))
 		if err != nil {
 			return err
 		}
