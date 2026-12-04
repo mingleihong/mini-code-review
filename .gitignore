@@ -1,0 +1,9 @@
+/mini-code-review
+/mini-code-review.exe
+*.test
+*.test.exe
+/coverage.out
+/coverage.html
+/.env
+/.env.*
+!/.env.example

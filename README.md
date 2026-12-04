@@ -1,6 +1,6 @@
 # mini-code-review
 
-从 OpenCodeReview 的审查设计提炼出的 Go CLI。运行时依赖 Git 和支持函数调用的 OpenAI Chat Completions 兼容端点。Go 代码只使用标准库。
+用于审查 Git 变更的 Go CLI。运行时依赖 Git 和支持函数调用的 OpenAI Chat Completions 兼容端点。Go 代码只使用标准库。
 
 ```text
 Git Diff → 上下文收集 → LLM Agent → Tool Calling → Bug 检查 → Review Filter → JSON 输出
@@ -10,14 +10,17 @@ Git Diff → 上下文收集 → LLM Agent → Tool Calling → Bug 检查 → R
 
 在本项目目录运行。需要 Go 1.24+，目标 Git 仓库至少有一个提交。
 
+使用其他服务商或自建服务时，将 `OPENAI_BASE_URL` 设为该服务提供的兼容 API 根地址。程序会自动拼接 `/chat/completions`。使用 OpenAI 时可省略此变量，默认地址为 `https://api.openai.com/v1`。
+
 ```powershell
+$env:OPENAI_BASE_URL = 'https://api.openai.com/v1'
 $env:OPENAI_API_KEY = '<your-key>'
 $env:OPENAI_MODEL = '<model-with-function-calling>'
-go run . --repo ../open-code-review
-go run . --repo ../open-code-review --base HEAD~1 --head HEAD
+go run .
+go run . --repo 'C:\path\to\repo' --base HEAD~1 --head HEAD
 ```
 
-`OPENAI_BASE_URL` 默认为 `https://api.openai.com/v1`。自建服务可设置为它的 API 根路径，程序会拼接 `/chat/completions`。允许使用无需密钥的自建端点。模型端点会收到 Git 补丁、工具读取的代码，以及过滤阶段的候选问题。
+允许使用无需密钥的自建端点。模型端点会收到 Git 补丁、工具读取的代码，以及过滤阶段的候选问题。
 
 `--repo` 默认当前目录，`--base` 默认 `HEAD`。省略 `--head` 时比较基准提交与当前工作区，包含已暂存和未暂存的已跟踪变更。指定 `--head` 时直接比较两个提交，工具也从目标提交读取文件。未跟踪文件不进入工作区审查。
 
@@ -49,5 +52,3 @@ go run . --repo ../open-code-review --base HEAD~1 --head HEAD
 ```powershell
 go test ./...
 ```
-
-设计参考本地 `open-code-review` 的 diff 解析、`llmloop`、`reviewtask` 和 `REVIEW_FILTER_TASK`。项目使用 Apache-2.0 许可。
